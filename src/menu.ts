@@ -20,6 +20,10 @@ import { getAllMenuTemplate, loadAllMenuPlugins } from './loader/menu';
 import { restart } from './providers/app-controls';
 import { startingPages } from './providers/extracted-data';
 import promptOptions from './providers/prompt-options';
+import {
+  openYouTubeMusicUrl,
+  toYouTubeMusicUrl,
+} from './providers/protocol-handler';
 
 import packageJson from '../package.json';
 
@@ -669,6 +673,40 @@ export const mainMenuTemplate = async (
           click() {
             if (navigationHistory.canGoForward()) {
               navigationHistory.goForward();
+            }
+          },
+        },
+        {
+          label: t('main.menu.navigation.submenu.go-to-url.label'),
+          accelerator: 'CmdOrCtrl+L',
+          async click() {
+            const clip = clipboard.readText();
+            const output = await prompt(
+              {
+                title: t('main.menu.navigation.submenu.go-to-url.label'),
+                label: t('main.menu.navigation.submenu.go-to-url.prompt.label'),
+                value: toYouTubeMusicUrl(clip) ? clip.trim() : '',
+                type: 'input',
+                inputAttrs: {
+                  type: 'url',
+                  placeholder: 'https://music.youtube.com/watch?v=...',
+                },
+                width: 500,
+                ...promptOptions(),
+              },
+              win,
+            );
+            if (typeof output !== 'string' || !output.trim()) return;
+            const target = toYouTubeMusicUrl(output);
+            if (target) {
+              openYouTubeMusicUrl(win, target);
+            } else {
+              await dialog.showMessageBox(win, {
+                type: 'error',
+                message: t(
+                  'main.menu.navigation.submenu.go-to-url.invalid-url',
+                ),
+              });
             }
           },
         },

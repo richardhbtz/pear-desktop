@@ -45,6 +45,8 @@ import { restart, setupAppControls } from '@/providers/app-controls';
 import {
   APP_PROTOCOL,
   handleProtocol,
+  openYouTubeMusicUrl,
+  parseOpenUrlProtocol,
   setupProtocolHandler,
 } from '@/providers/protocol-handler';
 import { setupSongInfo } from '@/providers/song-info';
@@ -772,9 +774,29 @@ app.whenReady().then(async () => {
 
   setupProtocolHandler(mainWindow);
 
+  const tryOpenUrlProtocol = (arg: string | undefined) => {
+    if (!arg || !mainWindow) return false;
+    const target = parseOpenUrlProtocol(arg);
+    if (!target) return false;
+    openYouTubeMusicUrl(mainWindow, target);
+    return true;
+  };
+
+  // Cold start: app launched via youtubemusic://open?url=...
+  tryOpenUrlProtocol(
+    process.argv.find((arg) => arg.startsWith(`${APP_PROTOCOL}://`)),
+  );
+
+  // macOS delivers protocol URLs through open-url instead of argv
+  app.on('open-url', (event, openedUrl) => {
+    event.preventDefault();
+    tryOpenUrlProtocol(openedUrl);
+  });
+
   app.on('second-instance', (_, commandLine) => {
     const uri = `${APP_PROTOCOL}://`;
     const protocolArgv = commandLine.find((arg) => arg.startsWith(uri));
+    if (tryOpenUrlProtocol(protocolArgv)) return;
     if (protocolArgv) {
       const lastIndex = protocolArgv.endsWith('/') ? -1 : undefined;
       const command = protocolArgv.slice(uri.length, lastIndex);

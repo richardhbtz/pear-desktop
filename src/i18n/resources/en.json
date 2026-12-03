@@ -86,6 +86,13 @@
           "copy-current-url": "Copy current URL",
           "go-back": "Go back",
           "go-forward": "Go forward",
+          "go-to-url": {
+            "invalid-url": "That doesn't look like a YouTube or YouTube Music link.",
+            "label": "Go to URL…",
+            "prompt": {
+              "label": "Paste a YouTube Music or YouTube link:"
+            }
+          },
           "quit": "Exit",
           "restart": "Restart App"
         }
