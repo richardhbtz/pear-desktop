@@ -1,0 +1,107 @@
+name: Fork Release
+
+# Manual build + GitHub release for forks of pear-desktop.
+# Never runs on the upstream repository.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  NODE_VERSION: "24.x"
+
+jobs:
+  version:
+    if: github.repository != 'pear-devs/pear-desktop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+      - name: Compute fork version
+        id: v
+        run: |
+          base=$(node -pe "require('./package.json').version")
+          echo "version=${base}-fork.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    permissions:
+      contents: write
+    name: Build ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-26, ubuntu-latest, windows-latest ]
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Publish to this fork (package.json "repository" points at upstream)
+      # and stamp a fork-specific version so tags never collide with upstream.
+      BUILDER_ARGS: >-
+        -p always
+        -c.extraMetadata.version=${{ needs.version.outputs.version }}
+        -c.publish.provider=github
+        -c.publish.owner=${{ github.repository_owner }}
+        -c.publish.repo=${{ github.event.repository.name }}
+        -c.publish.releaseType=draft
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+        with:
+          version: 12
+          run_install: false
+
+      - name: Setup NodeJS
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: ${{ startsWith(matrix.os, 'macos') && '' || 'pnpm' }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Vite build
+        run: |
+          pnpm clean
+          pnpm build
+
+      - name: Package and upload (macOS)
+        if: startsWith(matrix.os, 'macos')
+        run: pnpm electron-builder --mac $BUILDER_ARGS
+
+      # Snap/flatpak skipped: they need store/flathub setup not useful for a fork.
+      - name: Package and upload (Linux)
+        if: startsWith(matrix.os, 'ubuntu')
+        run: pnpm electron-builder --linux AppImage deb rpm tar.gz $BUILDER_ARGS
+
+      - name: Package and upload (Windows)
+        if: startsWith(matrix.os, 'windows')
+        shell: bash
+        run: pnpm electron-builder --win $BUILDER_ARGS
+
+  release:
+    needs: [ version, build ]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          gh release edit "$TAG" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "$TAG" \
+            --notes "Fork build of \`${{ github.ref_name }}\` at ${{ github.sha }}." \
+            --draft=false \
+            --prerelease
