@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Open in Pear Desktop",
+  "version": "1.0.0",
+  "description": "Opens YouTube Music links in the Pear Desktop app instead of the browser.",
+  "permissions": ["webNavigation", "contextMenus", "storage", "tabs"],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*",
+    "https://youtu.be/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Pear Desktop: auto-open ON (click to toggle)"
+  }
+}
